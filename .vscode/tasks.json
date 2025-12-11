@@ -1,0 +1,32 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "type": "cppbuild",
+            "label": "C/C++: g++ アクティブなファイルのビルド (C++20)",
+            "command": "/opt/homebrew/bin/g++",
+            "args": [
+				"-fdiagnostics-color=always",
+				"-g",
+				// ★★★ main.cpp と WENO.cpp の両方を指定 ★★★
+				"${fileDirname}/main.cpp", 
+				"${fileDirname}/WENO.cpp",
+				// ------------------------------------------
+				"-o",
+				"${fileDirname}/${fileBasenameNoExtension}",
+				"-std=c++20"
+			],
+            "options": {
+                "cwd": "${fileDirname}"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "detail": "コンパイラ: /opt/homebrew/bin/g++ (C++20)"
+        }
+    ]
+}
