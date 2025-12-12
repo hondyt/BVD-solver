@@ -1,9 +1,11 @@
 #ifndef BVD_H
 #define BVD_H
 
+#include <iostream>
 #include <vector>
 #include <string>
 #include <cmath>
+#include <array> 
 
 struct THINC_face {
     double UL;   // left state at i+1/2
@@ -16,14 +18,31 @@ struct FaceState {
 };
 
 
+// static inline bool BVD_prefer_THINC(
+//     double UL_weno,
+//     double  UR_weno,
+//     double  UL_thinc,
+//     double  UR_thinc )
+// {
+//     double BV_w = std::fabs(UR_weno  - UL_weno);
+//     double BV_t = std::fabs(UR_thinc - UL_thinc);
+//     return (BV_t < BV_w);
+// }
+
 static inline bool BVD_prefer_THINC(
-    double UL_weno,
-    double  UR_weno,
-    double  UL_thinc,
-    double  UR_thinc )
+    const std::array<double,3>& UL_w,
+    const std::array<double,3>& UR_w,
+    const std::array<double,3>& UL_t,
+    const std::array<double,3>& UR_t)
 {
-    double BV_w = std::fabs(UR_weno  - UL_weno);
-    double BV_t = std::fabs(UR_thinc - UL_thinc);
+    double BV_w = std::fabs(UR_w[0]-UL_w[0]) +
+                  std::fabs(UR_w[1]-UL_w[1]) +
+                  std::fabs(UR_w[2]-UL_w[2]);
+
+    double BV_t = std::fabs(UR_t[0]-UL_t[0]) +
+                  std::fabs(UR_t[1]-UL_t[1]) +
+                  std::fabs(UR_t[2]-UL_t[2]);
+
     return (BV_t < BV_w);
 }
 
@@ -58,6 +77,8 @@ private:
     std::vector<std::vector<double> > U;
     const std::string leftBC, rightBC;
     std::vector<double> X_coords;
+    long long cnt_THINC_all = 0;
+    long long cnt_total_all = 0;
 
     // 内部ユーティリティ
     // q: conservative variables, f: fluxes, q_st: representative state (cell-averaged)
@@ -106,9 +127,23 @@ public:
         const std::string &scheme
     );
 
+    void reset_BVD_counter() {
+        cnt_THINC_all = 0;
+        cnt_total_all = 0;
+    }
+
+    void print_BVD_usage() const {
+        std::cout << "THINC usage: "
+                  << cnt_THINC_all << "/" << cnt_total_all
+                  << " ("
+                  << (cnt_total_all > 0 ? double(cnt_THINC_all)/cnt_total_all : 0.0)
+                  << ")"
+                  << std::endl;
+    }
+
 
     //時間発展
-    void run(double CFL, double t_end);
+    void run(double CFL, double t_end, std::string& scheme);
     void save_results(const std::string& filename) const;
 };
 

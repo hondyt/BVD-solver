@@ -3,12 +3,13 @@ import matplotlib.pyplot as plt
 import os
 
 DIR = "WENO"
-how = ["WENO-JS", "WENO-Z", "WENO-Zplus", "WENO-M", "WENO-AO"]
+how = ["WENO-JS", "WENO-Z", "WENO-Zplus", "WENO-ZplusM", "WENO-M", "WENO-AO"]
 
 marker_style = {
     "WENO-JS": "o",
     "WENO-Z": "^",
     "WENO-Zplus": "p",
+    "WENO-ZplusM": "h",
     "WENO-M": "x",
     "WENO-AO": "X"
 }

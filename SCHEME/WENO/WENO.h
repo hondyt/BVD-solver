@@ -25,7 +25,8 @@ public:
     double phi_linear5(const std::vector<double>& q_char_ps);
     double phi_wenoJS(const std::vector<double>& q_char_ps);
     double phi_wenoZ(const std::vector<double>& q_char_ps);
-    double phi_wenoZplus(const std::vector<double>& q_char_ps);
+    double phi_wenoZplus(const std::vector<double>& q_char_ps, double dx);
+    double phi_wenoZplusM(const std::vector<double>& q_char_ps, double dx);
     double phi_wenoM(const std::vector<double>& q_char_ps);
     double phi_wenoAO(const std::vector<double>& q_char_ps);
 };

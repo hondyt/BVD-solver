@@ -272,9 +272,9 @@ double SCHEME::phi_wenoJS(const vector<double>& q_char_ps){
                 + (1.0/4.0)*(3*q_i - 4*q_i_p1 + q_i_p2)*(3*q_i - 4*q_i_p1 + q_i_p2);
 
 
-    w0_tilde = 0.3/((eps + beta_0)*(eps + beta_0));
+    w0_tilde = 0.1/((eps + beta_0)*(eps + beta_0));
     w1_tilde = 0.6/((eps + beta_1)*(eps + beta_1));
-    w2_tilde = 0.1/((eps + beta_2)*(eps + beta_2));
+    w2_tilde = 0.3/((eps + beta_2)*(eps + beta_2));
 
     w0 = w0_tilde/(w0_tilde + w1_tilde + w2_tilde);
     w1 = w1_tilde/(w0_tilde + w1_tilde + w2_tilde);
@@ -313,9 +313,9 @@ double SCHEME::phi_wenoZ(const vector<double>& q_char_ps){
     double epsilon = 1e-40;
     double tau = fabs(beta_0 - beta_2);
 
-    w0_tilde = 0.3 * (1 + (tau / (beta_0 + epsilon)) * (tau / (beta_0 + epsilon)));
+    w0_tilde = 0.1 * (1 + (tau / (beta_0 + epsilon)) * (tau / (beta_0 + epsilon)));
     w1_tilde = 0.6 * (1 + (tau / (beta_1 + epsilon)) * (tau / (beta_1 + epsilon)));
-    w2_tilde = 0.1 * (1 + (tau / (beta_2 + epsilon)) * (tau / (beta_2 + epsilon)));
+    w2_tilde = 0.3 * (1 + (tau / (beta_2 + epsilon)) * (tau / (beta_2 + epsilon)));
 
     w0 = w0_tilde/(w0_tilde + w1_tilde + w2_tilde);
     w1 = w1_tilde/(w0_tilde + w1_tilde + w2_tilde);
@@ -331,7 +331,7 @@ double SCHEME::phi_wenoZ(const vector<double>& q_char_ps){
 THINC_face SCHEME::phi_thinc(const vector<double>& q_char_ps)
 {
     const double eps_thinc = 1e-20;
-    const double beta      = 2.045;
+    //const double beta      = 2.045;
 
     // 安全チェック
     if (q_char_ps.size() < 5) {
@@ -345,6 +345,16 @@ THINC_face SCHEME::phi_thinc(const vector<double>& q_char_ps)
     double q_im = q_char_ps[1];  // q_{i-1}
     double q_i  = q_char_ps[2];  // q_i
     double q_ip = q_char_ps[3];  // q_{i+1}
+
+    // --- adaptive beta 計算 ---
+    double grad = fabs(q_ip - q_im);
+    double base = fabs(q_i) + 1e-12;  
+
+    double beta = 1.6 + 0.5 * (grad / base);
+
+    // クリップ（暴走を防ぐ）
+    if (beta < 1.2) beta = 1.2;
+    if (beta > 3.5) beta = 3.5;
 
     // --- 単調性チェック：極値なら THINC を使わず中心値をそのまま ---
     if ((q_im - q_i) * (q_i - q_ip) <= 0.0) {
@@ -542,37 +552,34 @@ FaceState EulerSolver::reconstruct_WENO(
 
         vector<double> qL(3,0.0);
         vector<double> qR(3,0.0);
+
+        auto reconstruct = [&](const vector<double>& stencil)->double{
+            if(scheme == "WENO-JS"){
+                return phi_wenoJS(stencil);
+            } else if (scheme == "WENO-Z") {
+                return phi_wenoZ(stencil);
+            // } else if (scheme == "WENO-Zplus") {
+            //     return phi_wenoZplus(stencil);
+            // } else if (scheme == "WENO-M") {
+            //     return phi_wenoM(stencil);
+            // } else if (scheme == "WENO-AO"){
+            //     return phi_wenoAO(stencil);
+            } else{
+                return phi_wenoJS(stencil);
+            }
+        };
         
         //flux_half : N_half*3
-        if (scheme == "WENO-JS") {
+        for(int m=0; m<N_var; ++m){
+            qL[m] = reconstruct(vector<double>(q_plus[m]));
+            qR[m] = reconstruct(vector<double>(q_minus[m].rbegin(), q_minus[m].rend()));
+        }
 
-            for(int m=0; m<N_var; ++m){
-                qL[m] = phi_wenoJS(vector<double>(q_plus[m]));
-                qR[m] = phi_wenoJS(vector<double>(q_minus[m].rbegin(), q_minus[m].rend()));
-            }
-
-            //特性変換
-            for(int l=0;l<N_var;++l){
-                UL[l][i] = R_mat[i][l][0]*qL[0] + R_mat[i][l][1]*qL[1] + R_mat[i][l][2]*qL[2];
-                UR[l][i] = R_mat[i][l][0]*qR[0] + R_mat[i][l][1]*qR[1] + R_mat[i][l][2]*qR[2];
-            }
-
-        } else if (scheme == "WENO-Z") {
-
-            for(int m=0; m<N_var; ++m){
-                qL[m] = phi_wenoZ(vector<double>(q_plus[m]));
-                qR[m] = phi_wenoZ(vector<double>(q_minus[m].rbegin(), q_minus[m].rend()));
-            }
-
-            //特性変換
-            //R[i] * qL
-            //R[i+1] * qR
-            for(int l=0;l<N_var;++l){
-                UL[l][i] = R_mat[i][l][0]*qL[0] + R_mat[i][l][1]*qL[1] + R_mat[i][l][2]*qL[2];
-                UR[l][i] = R_mat[i][l][0]*qR[0] + R_mat[i][l][1]*qR[1] + R_mat[i][l][2]*qR[2];
-            }
-
-            }
+        //特性変換
+        for(int l=0;l<N_var;++l){
+            UL[l][i] = R_mat[i][l][0]*qL[0] + R_mat[i][l][1]*qL[1] + R_mat[i][l][2]*qL[2];
+            UR[l][i] = R_mat[i][l][0]*qR[0] + R_mat[i][l][1]*qR[1] + R_mat[i][l][2]*qR[2];
+        }
     } 
 
     FaceState out;
@@ -1081,60 +1088,32 @@ void EulerSolver::apply_BC(
 };
 
 vector<vector<double> > EulerSolver::compute_RHS_BVD(
-        const vector<vector<double> >& q,
-        double dx, 
-        const string &left_bc, 
-        const string &right_bc, 
-        const string &scheme
+    const vector<vector<double> >& q,
+    double dx,
+    const string &left_bc,
+    const string &right_bc,
+    const string &scheme
 ){
-    const int ng    = 3;
-    const int N     = q[0].size();
-    const int Nin   = N - 2*ng;        // 物理セル数 (例: 494)
-    const int N_half = Nin + 1;         // 物理界面数 (例: 495)　境界条件は別で設定　ノイマン条件の時は初期値で０を代入　壁条件の時は、i_start i_end　を拡張
-    const int N_var = 3;
+    const int ng = 3;
+    const int N = q[0].size();
+    const int Nin = N - 2*ng;
+    const int N_half = Nin + 1;
+    const int N_var = 3;    
 
-    
-
-    //=========
-    //---BVD---
-    //=========
     vector<vector<double> > UL(N_var, vector<double>(N_half));
     vector<vector<double> > UR(N_var, vector<double>(N_half));
 
     FaceState face_W = reconstruct_WENO(q, scheme);
     FaceState face_T = reconstruct_THINC(q);
 
-    // for(int i=0; i< N_half; ++i){
-
-    //     bool use_THINC = 
-    //         BVD_prefer_THINC(
-    //             face_W.U_Left[0][i],
-    //             face_W.U_Right[0][i],
-    //             face_T.U_Left[0][i],
-    //             face_T.U_Right[0][i]
-    //         );
-
-    //     for(int j =0; j<N_var; ++j){
-    //         if(use_THINC){
-    //             UL[j][i] = face_T.U_Left[j][i];
-    //             UR[j][i] = face_T.U_Right[j][i];
-    //         } else {
-    //             UL[j][i] = face_W.U_Left[j][i];
-    //             UR[j][i] = face_W.U_Right[j][i];
-    //         }
-    //     }
-    // }
-    
     for (int i = 0; i < N_half; ++i) {
 
-        bool thinc_allowed = true;   // ← THINC を使う資格があるか？
-        bool use_THINC = false;      // ← 最終結果（BVD が決める）
+        bool thinc_allowed = true;
+        bool use_THINC     = false;
 
-        // 物理セルインデックス
         int iL = i + ng - 1;
         int iR = i + ng;
 
-        // 左右セルの保存量
         double rhoL = q[0][iL];
         double momL = q[1][iL];
         double EL   = q[2][iL];
@@ -1143,59 +1122,65 @@ vector<vector<double> > EulerSolver::compute_RHS_BVD(
         double momR = q[1][iR];
         double ER   = q[2][iR];
 
-        // 最低許容値
         const double RHO_MIN_THINC = 1e-6;
         const double P_MIN_THINC   = 1e-6;
 
-        // ---- (1) 密度チェック ----
-        if (rhoL < RHO_MIN_THINC || rhoR < RHO_MIN_THINC) {
-            thinc_allowed = false;
-        }
+        // ---- (A) density check ----
+        if (rhoL < RHO_MIN_THINC || rhoR < RHO_MIN_THINC) thinc_allowed = false;
 
-        // ---- (2) 圧力チェック ----
+        double uL = momL / rhoL;
+        double uR = momR / rhoR;
+
+        double pL = (gamma - 1.0) * (EL - 0.5 * rhoL * uL * uL);
+        double pR = (gamma - 1.0) * (ER - 0.5 * rhoR * uR * uR);
+
+        // ---- (B) pressure positivity ----
+        if (pL < P_MIN_THINC || pR < P_MIN_THINC) thinc_allowed = false;
+
         if (thinc_allowed) {
-            double uL = momL / rhoL;
-            double uR = momR / rhoR;
+            // ---- 圧力比・密度比 ----
+            double pratio  = max(pL,pR)  /
+                             max(P_MIN_THINC, min(pL,pR));
+            double rhoratio = max(rhoL,rhoR) /
+                              max(RHO_MIN_THINC, min(rhoL,rhoR));
 
-            double pL = (gamma - 1.0) * (EL - 0.5 * rhoL * uL * uL);
-            double pR = (gamma - 1.0) * (ER - 0.5 * rhoR * uR * uR);
+            // ---- 衝撃波検出：速度差 > 平均音速 ----
+            double cL = sqrt(gamma * pL / rhoL);
+            double cR = sqrt(gamma * pR / rhoR);
+            double c_avg = 0.5*(cL + cR);
+            double u_diff = fabs(uL - uR);
 
-            if (pL < P_MIN_THINC || pR < P_MIN_THINC) {
-                thinc_allowed = false;
-            } else {
-                // 圧力比チェック
-                double pratio = std::max(pL, pR) /
-                                std::max(P_MIN_THINC, std::min(pL, pR));
-                if (pratio > 5.0) {
-                    thinc_allowed = false;
-                }
+            if (pratio > 2.0 || rhoratio > 2.0 || u_diff > c_avg) {
+                thinc_allowed = false;  // ← ★ 衝撃波は THINC 禁止
             }
         }
 
-        // ---- (3) BVD 判定 ----
+        // ---- (C) BVD 判定（全成分で比較）----
         if (thinc_allowed) {
             use_THINC = BVD_prefer_THINC(
-                face_W.U_Left[0][i],
-                face_W.U_Right[0][i],
-                face_T.U_Left[0][i],
-                face_T.U_Right[0][i]
+                {face_W.U_Left[0][i],  face_W.U_Left[1][i],  face_W.U_Left[2][i]},
+                {face_W.U_Right[0][i], face_W.U_Right[1][i], face_W.U_Right[2][i]},
+                {face_T.U_Left[0][i],  face_T.U_Left[1][i],  face_T.U_Left[2][i]},
+                {face_T.U_Right[0][i], face_T.U_Right[1][i], face_T.U_Right[2][i]}
             );
         } else {
-            use_THINC = false; // 明示的に WENO
+            use_THINC = false;
         }
 
-        // ---- (4) 界面値の決定 ----
-        for (int j = 0; j < N_var; ++j) {
+        cnt_total_all++;
+        if (use_THINC) cnt_THINC_all++;
+
+        // ---- (D) 界面値決定 ----
+        for (int m = 0; m < N_var; ++m) {
             if (use_THINC) {
-                UL[j][i] = face_T.U_Left[j][i];
-                UR[j][i] = face_T.U_Right[j][i];
+                UL[m][i] = face_T.U_Left[m][i];
+                UR[m][i] = face_T.U_Right[m][i];
             } else {
-                UL[j][i] = face_W.U_Left[j][i];
-                UR[j][i] = face_W.U_Right[j][i];
+                UL[m][i] = face_W.U_Left[m][i];
+                UR[m][i] = face_W.U_Right[m][i];
             }
         }
     }
-
 
     //===================
     // --compute flux---
@@ -1242,10 +1227,153 @@ vector<vector<double> > EulerSolver::compute_RHS_BVD(
     }
 
     return rhs;
-};
+}
+
+// vector<vector<double> > EulerSolver::compute_RHS_BVD(
+//         const vector<vector<double> >& q,
+//         double dx, 
+//         const string &left_bc, 
+//         const string &right_bc, 
+//         const string &scheme
+// ){
+//     const int ng    = 3;
+//     const int N     = q[0].size();
+//     const int Nin   = N - 2*ng;        // 物理セル数 (例: 494)
+//     const int N_half = Nin + 1;         // 物理界面数 (例: 495)　境界条件は別で設定　ノイマン条件の時は初期値で０を代入　壁条件の時は、i_start i_end　を拡張
+//     const int N_var = 3;
+
+    
+
+//     //=========
+//     //---BVD---
+//     //=========
+//     vector<vector<double> > UL(N_var, vector<double>(N_half));
+//     vector<vector<double> > UR(N_var, vector<double>(N_half));
+
+//     FaceState face_W = reconstruct_WENO(q, scheme);
+//     FaceState face_T = reconstruct_THINC(q);
+    
+//     for (int i = 0; i < N_half; ++i) {
+
+//         bool thinc_allowed = true;   // ← THINC を使う資格があるか？
+//         bool use_THINC = false;      // ← 最終結果（BVD が決める）
+
+//         // 物理セルインデックス
+//         int iL = i + ng - 1;
+//         int iR = i + ng;
+
+//         // 左右セルの保存量
+//         double rhoL = q[0][iL];
+//         double momL = q[1][iL];
+//         double EL   = q[2][iL];
+
+//         double rhoR = q[0][iR];
+//         double momR = q[1][iR];
+//         double ER   = q[2][iR];
+
+//         // 最低許容値
+//         const double RHO_MIN_THINC = 1e-6;
+//         const double P_MIN_THINC   = 1e-6;
+
+//         // ---- (1) 密度チェック ----
+//         if (rhoL < RHO_MIN_THINC || rhoR < RHO_MIN_THINC) {
+//             thinc_allowed = false;
+//         }
+
+//         // ---- (2) 圧力チェック ----
+//         if (thinc_allowed) {
+//             double uL = momL / rhoL;
+//             double uR = momR / rhoR;
+
+//             double pL = (gamma - 1.0) * (EL - 0.5 * rhoL * uL * uL);
+//             double pR = (gamma - 1.0) * (ER - 0.5 * rhoR * uR * uR);
+
+//             if (pL < P_MIN_THINC || pR < P_MIN_THINC) {
+//                 thinc_allowed = false;
+//             } else {
+//                 // 圧力比チェック
+//                 double pratio = std::max(pL, pR) /
+//                                 std::max(P_MIN_THINC, std::min(pL, pR));
+//                 if (pratio > 5.0) {
+//                     thinc_allowed = false;
+//                 }
+//             }
+//         }
+
+//         // ---- (3) BVD 判定 ----
+//         if (thinc_allowed) {
+//             use_THINC = BVD_prefer_THINC(
+//                 {face_W.U_Left[0][i], face_W.U_Left[1][i], face_W.U_Left[2][i]},
+//                 {face_W.U_Right[0][i], face_W.U_Right[1][i], face_W.U_Right[2][i]},
+//                 {face_T.U_Left[0][i], face_T.U_Left[1][i], face_T.U_Left[2][i]},
+//                 {face_T.U_Right[0][i], face_T.U_Right[1][i], face_T.U_Right[2][i]}
+//             );
+//         } else {
+//             use_THINC = false; // 明示的に WENO
+//         }
+
+//         // ---- (4) 界面値の決定 ----
+//         for (int j = 0; j < N_var; ++j) {
+//             if (use_THINC) {
+//                 UL[j][i] = face_T.U_Left[j][i];
+//                 UR[j][i] = face_T.U_Right[j][i];
+//             } else {
+//                 UL[j][i] = face_W.U_Left[j][i];
+//                 UR[j][i] = face_W.U_Right[j][i];
+//             }
+//         }
+//     }
 
 
-void EulerSolver::run(double CFL, double t_end)
+//     //===================
+//     // --compute flux---
+//     //===================
+
+//     auto f_state = compute_Flux(q, UL, UR);
+
+//     //rhsのサイズをNin(494)
+//     //界面値の傾きを取るため物理セル数に一致
+//     vector<vector<double> > rhs(Nin, vector<double>(N_var,0.0));
+
+    
+//     // 4a) 左端の特性境界（q_cons[3:8] → 5点）
+//     {
+//         vector<vector<double> > qL(N_var, vector<double>(5));
+//         for (int k = 0; k < N_var; ++k)
+//             for (int s = 0; s < 5; ++s)
+//                 qL[k][s] = q[k][3 + s];
+//         auto Ldot = compute_LeftBoundary_Flux(qL, left_bc);
+//         for (int k = 0; k < N_var; ++k) rhs[0][k] = Ldot[k];
+//     }
+
+//     // 4b) 右端の特性境界（q_cons[-8:-3] → 5点 = N-8..N-4）
+//     {
+//         vector<vector<double> > qR(N_var, vector<double>(5));
+//         for (int k = 0; k < N_var; ++k)
+//             for (int s = 0; s < 5; ++s)
+//                 qR[k][s] = q[k][N - 8 + s];
+//         auto Rdot = compute_RightBoundary_Flux(qR, right_bc);
+//         for (int k = 0; k < N_var; ++k) rhs[Nin - 1][k] = Rdot[k]; 
+//     }
+
+//     int i_start = 1;           // 物理セル index（0..Nin-1）。Wall/Force-Freeは1から
+//     int i_end   = Nin - 1;     // Wall/Force-FreeはNin-2までループ (i < Nin-1)
+
+//     // Neumann境界の処理
+//     if (left_bc  == "Neumann") i_start -= 1; // i_start=0
+//     if (right_bc == "Neumann") i_end   += 1; // i_end=Nin (i < Nin)
+
+//     for (int i = i_start; i < i_end; ++i){
+//         for (int k = 0; k < N_var; ++k){
+//             rhs[i][k] = -(f_state[i+1][k] - f_state[i][k]) / dx;    
+//         }
+//     }
+
+//     return rhs;
+// };
+
+
+void EulerSolver::run(double CFL, double t_end, string& scheme)
 {
     const int ng = 3;
     const int N  = U[0].size();
@@ -1314,7 +1442,7 @@ void EulerSolver::run(double CFL, double t_end)
 
         // RK3-1
         apply_BC(q, leftBC, rightBC);
-        auto L0 = compute_RHS_BVD(q, dx, leftBC, rightBC, "WENO-JS"); 
+        auto L0 = compute_RHS_BVD(q, dx, leftBC, rightBC, scheme); 
         for(int k=0;k<3;k++)
             for(int i=0;i<Nin;i++)
                 q1[k][i+ng] = q[k][i+ng] + dt_exec * L0[i][k];
@@ -1324,7 +1452,7 @@ void EulerSolver::run(double CFL, double t_end)
 
         // RK3-2
         apply_BC(q1, leftBC, rightBC);
-        auto L1 = compute_RHS_BVD(q1, dx, leftBC, rightBC, "WENO-JS"); 
+        auto L1 = compute_RHS_BVD(q1, dx, leftBC, rightBC, scheme); 
         for(int k=0;k<3;k++)
             for(int i=0;i<Nin;i++)
                 q2[k][i+ng] = 0.75*q[k][i+ng] + 0.25*(q1[k][i+ng] + dt_exec * L1[i][k]);
@@ -1334,7 +1462,7 @@ void EulerSolver::run(double CFL, double t_end)
 
         // RK3-3
         apply_BC(q2, leftBC, rightBC);
-        auto L2 = compute_RHS_BVD(q2, dx, leftBC, rightBC, "WENO-JS"); 
+        auto L2 = compute_RHS_BVD(q2, dx, leftBC, rightBC, scheme); 
         for(int k=0;k<3;k++)
             for(int i=0;i<Nin;i++)
                 q[k][i+ng] = (1.0/3.0)*q[k][i+ng]

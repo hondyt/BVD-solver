@@ -5,6 +5,13 @@
 using namespace std;
 
 int main() {
+    vector<string> scheme(1);
+    scheme[0] = "WENO-JS";
+    // scheme[1] = "WENO-Z";
+    // scheme[2] = "WENO-Zplus";
+    // scheme[3] = "WENO-M";
+    // scheme[4] = "WENO-AO";
+
     int nx = 1000;
     int probType;
 
@@ -55,19 +62,23 @@ int main() {
         CFL = 0.1;
     }
 
-    EulerSolver solver(nx, gamma, leftBC,rightBC);
+    for(int i=0; i<scheme.size(); ++i){
+        EulerSolver solver(nx, gamma, leftBC,rightBC);
 
-    solver.initialize(type, X_min, X_max);
+        solver.initialize(type, X_min, X_max);
 
-    solver.run(CFL, t_end);
+        solver.reset_BVD_counter();
+        solver.run(CFL, t_end, scheme[i]);
+        solver.print_BVD_usage();
 
-    string output_dir = "/Users/hondashoki/Desktop/BVD/code/Result/BVD/CSV";
-    
-    string t_end_str = to_string(t_end);
-    string filename = type + "_result_BVD.csv";
-    string full_path = output_dir + "/" + filename;
+        string output_dir = "/Users/hondashoki/Desktop/BVD/code/Result/BVD/CSV";
+        
+        string t_end_str = to_string(t_end);
+        string filename = type + "_result_BVD.csv";
+        string full_path = output_dir + "/" + filename;
 
-    solver.save_results(full_path);
+        solver.save_results(full_path);
+    }
 
     return 0;
 }

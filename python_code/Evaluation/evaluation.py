@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import os
 
 DIR = "WENO"
-how = ["WENO-JS", "WENO-Z", "WENO-Zplus", "WENO-M", "WENO-AO"]
+how = ["WENO-JS", "WENO-Z", "WENO-Zplus", "WENO-ZplusM", "WENO-M", "WENO-AO"]
 
 DATA_DIR = f"/Users/hondashoki/Desktop/BVD/code/Result/Exact/CSV"
 OUTPUT_DIR = f"/Users/hondashoki/Desktop/BVD/code/Result/evaluation"

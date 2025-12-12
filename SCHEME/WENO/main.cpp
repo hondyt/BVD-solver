@@ -6,12 +6,12 @@ using namespace std;
 
 int main() {
     vector<string> scheme(1);
-    scheme[0] = "WENO-liner";
     // scheme[0] = "WENO-JS";
     // scheme[1] = "WENO-Z";
-    // scheme[2] = "WENO-Zplus";
+    // scheme[0] = "WENO-Zplus";
+    // scheme[0] = "WENO-ZplusM";
     // scheme[3] = "WENO-M";
-    // scheme[4] = "WENO-AO";
+    scheme[0] = "WENO-AO";
 
 
     int nx = 1000;
