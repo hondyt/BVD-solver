@@ -77,5 +77,7 @@
         "text_encoding": "cpp",
         "thread": "cpp"
     },
-    "C_Cpp.default.compilerPath": "/opt/homebrew/bin/g++"
+    "C_Cpp.default.compilerPath": "/opt/homebrew/bin/g++",
+    "C_Cpp.default.cppStandard": "c++20",
+    "C_Cpp.default.cStandard": "c17"
 }

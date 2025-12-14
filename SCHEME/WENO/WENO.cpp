@@ -335,55 +335,6 @@ double WENO::phi_wenoZ(const vector<double>& q_char_ps){
     return q_pos_half;
 };
 
-// double WENO::phi_wenoZplus(const std::vector<double>& q_char_ps){
-//     double q_i_m2,q_i_m1,q_i,q_i_p1,q_i_p2;
-//     double q0,q1,q2;
-//     double beta_0,beta_1,beta_2;
-//     double w0_tilde, w1_tilde, w2_tilde;
-//     double w0,w1,w2;
-//     double q_pos_half;
-
-//     q_i_m2 = q_char_ps[0];
-//     q_i_m1 = q_char_ps[1];
-//     q_i    = q_char_ps[2];
-//     q_i_p1 = q_char_ps[3];
-//     q_i_p2 = q_char_ps[4];
-
-//     q0 = (1.0/3.0)  * q_i_m2 - (7.0/6.0) * q_i_m1 + (11.0/6.0) * q_i;
-//     q1 = (-1.0/6.0) * q_i_m1 + (5.0/6.0) * q_i    + (1.0/3.0)  * q_i_p1;
-//     q2 = (1.0/3.0)  * q_i    + (5.0/6.0) * q_i_p1 - (1.0/6.0)  * q_i_p2;
-
-//     beta_0 = (13.0/12.0)*(q_i_m2 - 2*q_i_m1 + q_i) * (q_i_m2 - 2*q_i_m1 + q_i) 
-//                 + (1.0/4.0)*(q_i_m2 - 4*q_i_m1 + 3*q_i) * (q_i_m2 - 4*q_i_m1 + 3*q_i);
-//     beta_1 = (13.0/12.0)*(q_i_m1 - 2*q_i + q_i_p1)*(q_i_m1 - 2*q_i + q_i_p1) 
-//                 + (1.0/4.0)*(q_i_m1 - q_i_p1)*(q_i_m1 - q_i_p1);
-//     beta_2 = (13.0/12.0)*(q_i - 2*q_i_p1 + q_i_p2)*(q_i - 2*q_i_p1 + q_i_p2)
-//                 + (1.0/4.0)*(3*q_i - 4*q_i_p1 + q_i_p2)*(3*q_i - 4*q_i_p1 + q_i_p2);
-    
-//     double beta_00 = (q_i_m2 - q_i_m1) * (q_i_m2 - q_i_m1);
-//     double beta_01 = (q_i_m1 - q_i)    * (q_i_m1 - q_i);
-//     double beta_12 = (q_i - q_i_p1)    * (q_i - q_i_p1);
-//     double beta_22 = (q_i_p1 - q_i_p2) * (q_i_p1 - q_i_p2);
-
-//     double tau_N5 = fabs(beta_00 - 3*beta_01 + 3*beta_12 - beta_22)/6;
-
-//     double epsilon = 1e-40;
-//     const int q_pow = 1;
-    
-
-//     w0_tilde = 0.1 * (1 + pow(tau_N5 / (beta_0 + epsilon), q_pow));
-//     w1_tilde = 0.6 * (1 + pow(tau_N5 / (beta_1 + epsilon), q_pow));
-//     w2_tilde = 0.3 * (1 + pow(tau_N5 / (beta_2 + epsilon), q_pow));
-
-//     w0 = w0_tilde/(w0_tilde + w1_tilde + w2_tilde);
-//     w1 = w1_tilde/(w0_tilde + w1_tilde + w2_tilde);
-//     w2 = w2_tilde/(w0_tilde + w1_tilde + w2_tilde);
-
-//     q_pos_half = w0*q0 + w1*q1 + w2*q2;
-    
-//     return q_pos_half;
-// };
-
 double WENO::phi_wenoZplus(const std::vector<double>& q_char_ps, double dx){
     double q_i_m2,q_i_m1,q_i,q_i_p1,q_i_p2;
     double q0,q1,q2;
@@ -443,7 +394,7 @@ double WENO::phi_wenoZplus(const std::vector<double>& q_char_ps, double dx){
     return q_pos_half;
 };
 
-double WENO::phi_wenoZplusM(const std::vector<double>& q_char_ps, double dx){
+double WENO::phi_wenoZplusM(const std::vector<double>& q_char_ps){
     double q_i_m2,q_i_m1,q_i,q_i_p1,q_i_p2;
     double q0,q1,q2;
     double beta_0,beta_1,beta_2;
@@ -816,7 +767,7 @@ vector<vector<double> > EulerSolver::compute_Char_Flux(
             } else if (scheme == "WENO-Zplus") {
                 return phi_wenoZplus(stencil, dx);
             } else if (scheme == "WENO-ZplusM"){
-                return phi_wenoZplusM(stencil, dx);
+                return phi_wenoZplusM(stencil);
             } else if (scheme == "WENO-M") {
                 return phi_wenoM(stencil);
             } else if (scheme == "WENO-AO"){
